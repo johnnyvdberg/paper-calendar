@@ -37,7 +37,7 @@ PORT = 8765
 CATEGORIES = {
     "idle": {"width": 400, "height": 300, "array": "epd_bitmap_allArray",
              "label": "Idle: full screen, when no meetings are left today"},
-    "meeting": {"width": 400, "height": 195, "array": "epd_bitmap_meetingArray",
+    "meeting": {"width": 400, "height": 220, "array": "epd_bitmap_meetingArray",
                 "label": "Meeting: below the banner, during a meeting"},
 }
 

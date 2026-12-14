@@ -146,7 +146,7 @@ It needs a C++ compiler (on macOS: `xcode-select --install`) and the Adafruit GF
 The idle and meeting screens show a random picture from [`pictures/`](pictures):
 
 - `pictures/idle/` — 400×300, full screen when no meetings are left today
-- `pictures/meeting/` — 400×195, below the banner during a meeting
+- `pictures/meeting/` — 400×220, below the banner during a meeting
 
 They're 1-bit PNGs. `images.h`, which the sketch compiles in, is generated from them, so don't edit it by hand.
 
@@ -161,7 +161,7 @@ This opens a picture manager in your browser:
 - **Add:** drop in an image file, drag one in from another browser tab, paste one (⌘V) or give a link. Crop it with the box (locked to the category's shape) and adjust brightness, contrast and sharpness. The preview shows the exact pixels the display gets, inside a frame marking the screen's edges, with the meeting banner where it applies.
 - **Dithering:** all ten algorithms are shown side by side; click the one that looks best. Atkinson is the default, being the most common recommendation for black-and-white e-ink (crisp, high contrast). Floyd–Steinberg keeps photo tones more faithful, and Threshold suits line art. An optional *Direct Binary Search* pass refines the result for the panel's pixel density and viewing distance.
 - **Manage:** click a picture to preview it on the display, rename or delete it, or move it to the other category. Moving crops or pads it to the new height, and you choose which part to keep.
-- **Capacity:** the bar at the top shows how much of the flash the pictures use. Each idle picture is 15 KB and each meeting picture about 10 KB. There's room for about 130 idle pictures.
+- **Capacity:** the bar at the top shows how much of the flash the pictures use. Each idle picture is 15 KB and each meeting picture 11 KB. There's room for about 130 idle pictures.
 
 Every change rewrites `images.h` straight away. Flash the board (`tools/flash.sh`) to put the new set on the display. If you add or edit PNGs in `pictures/` some other way, regenerate the header with `tools/pictures/pictures.sh build`.
 

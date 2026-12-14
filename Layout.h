@@ -143,7 +143,7 @@ void drawActiveMeeting(Display& d, JsonVariantConst activeEvent, int imageIndex)
   d.setFont(&FreeMonoBold9pt7b);
   printTruncatedText(d, 16, 68, timeRange, 320, GxEPD_WHITE);
 
-  d.drawInvertedBitmap(0, 80, epd_bitmap_meetingArray[imageIndex % epd_bitmap_meetingArray_LEN], 400, 195, GxEPD_BLACK);
+  d.drawInvertedBitmap(0, 80, epd_bitmap_meetingArray[imageIndex % epd_bitmap_meetingArray_LEN], 400, 220, GxEPD_BLACK);
 }
 
 // Nothing left today: a full-screen picture
