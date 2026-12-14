@@ -153,6 +153,41 @@ void drawIdle(Display& d, int imageIndex) {
   d.drawFastHLine(0, H - 1, W, GxEPD_WHITE);
 }
 
+// A fingerprint of what drawCalendar() would show, so the board only redraws when the
+// screen would actually look different. (The backend's own hash also changes for things
+// the screen doesn't show.) Keep it in step with drawCalendar() below.
+inline uint32_t fingerprint(JsonVariantConst calendar) {
+  uint32_t h = 2166136261u;  // FNV-1a
+  auto add = [&h](const char* s) {
+    for (; s && *s; s++) h = (h ^ (uint8_t)*s) * 16777619u;
+    h = (h ^ 0x1F) * 16777619u;  // field separator
+  };
+  auto addEvents = [&](JsonVariantConst day) {
+    add(day["label"] | "");
+    for (JsonVariantConst event : day["events"].as<JsonArrayConst>()) {
+      add(event["summary"] | "");
+      add(event["start"] | "");
+      add(event["status"] | "");
+    }
+  };
+
+  JsonVariantConst todayEvents = calendar["today"]["events"];
+  JsonVariantConst activeEvent = calendar["activeEvent"];
+  if (todayEvents.is<JsonArrayConst>() && todayEvents.size() == 0) {
+    add("idle");
+  } else if (activeEvent.is<JsonObjectConst>()) {
+    add("active");
+    add(activeEvent["summary"] | "");
+    add(activeEvent["start"] | "");
+    add(activeEvent["end"] | "");
+  } else {
+    add("list");
+    addEvents(calendar["today"]);
+    if (calendar["tomorrow"]["events"].size() > 0) addEvents(calendar["tomorrow"]);
+  }
+  return h;
+}
+
 // Draws the whole screen for a calendar response (see the README for its format).
 // The image indexes pick which picture the idle and meeting screens use.
 template <typename Display>

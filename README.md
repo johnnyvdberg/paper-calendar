@@ -5,9 +5,19 @@ An ESP32-S3 sketch that shows your upcoming meetings on a 4.2" (400×300) black-
 - Lists today's and tomorrow's events, with your response status (● accepted, ◉ tentative, ○ needs action, X declined).
 - When a meeting is in progress, shows its title and time range over an illustration.
 - With no events today, shows a random idle illustration.
-- Only redraws when the calendar changes (via a hash), and deep-sleeps between checks: 1 minute normally, up to 30 minutes off-peak (waking early for a meeting, 08:00 or midnight).
-- If the calendar can't be fetched, keeps the current screen and retries a minute later.
-- A watchdog restarts the board if it hangs, and stops retrying after 10 consecutive crashes.
+- Press Menu, Exit or the rotary switch to refresh straight away (and get a new picture).
+- A watchdog restarts the board if it hangs. After 10 crashes in a row it backs off for an hour.
+
+## Power use
+
+The board spends almost all its time in deep sleep. What uses power is waking up, so the sketch wakes rarely and briefly:
+
+- **Wakes only when needed:** during working hours it wakes for each meeting start and end, and otherwise every 5 minutes to pick up calendar changes. At night (22:00–07:00) it sleeps through until morning or the next meeting. Other off-peak time follows the backend's suggestion (at most 30 minutes). The clock comes from the `Date` header of the calendar response, so no time server is needed.
+- **Short wakes:** reconnects to Wi-Fi with the channel, access point and IP address from the previous wake (DHCP runs again every 6 hours, or if that fails), runs the CPU at 80 MHz, and transmits at lower power when the signal is strong.
+- **Redraws only on visible changes:** it compares a fingerprint of what would be drawn with what's on screen, and only refreshes the panel if they differ. The panel is powered off between redraws.
+- **Fails cheaply:** if Wi-Fi isn't available it gives up after 10 seconds and tries again in 5 minutes. If the calendar can't be fetched it keeps the current screen and retries a minute later.
+
+Each wake logs its timings on the serial port (115200 baud), ending with `Awake for … ms`, so you can measure the effect of changes. The settings (times, intervals, time zone) are at the top of [`Calendar.ino`](Calendar.ino).
 
 ## Hardware
 
@@ -23,7 +33,7 @@ Install through the Arduino Library Manager:
 ## Setup
 
 1. Deploy the Apps Script backend (below) and copy its web app URL.
-2. Copy `secrets.example.h` to `secrets.h` and fill in your Wi-Fi details and the web app URL.
+2. Copy `secrets.example.h` to `secrets.h` and fill in your Wi-Fi details and the web app URL. If you're not in the Central European time zone, also set `TIMEZONE` there (see the example file). It must match the Apps Script project's time zone.
 3. Plug in the board and flash it:
 
    ```bash

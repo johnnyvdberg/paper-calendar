@@ -63,13 +63,13 @@ As used in [`Calendar.ino`](Calendar.ino):
 | E-paper RESET | 47 |
 | E-paper DC | 46 |
 | E-paper CS | 45 |
-| `HOME_KEY` | 2 |
-| `EXIT_KEY` | 1 |
-| `PREV_KEY` | 6 |
-| `NEXT_KEY` | 4 |
-| `OK_KEY` | 5 |
+| Menu button (`MENU_KEY`) | 2 |
+| Exit button (`EXIT_KEY`) | 1 |
+| Rotary switch up (`ROTARY_UP`) | 6 |
+| Rotary switch down (`ROTARY_DOWN`) | 4 |
+| Rotary switch press (`ROTARY_PRESS`) | 5 |
 
-The key pins are defined but not used yet. Presumably `PREV`, `NEXT` and `OK` are the rotary switch and `HOME`/`EXIT` the Menu and Back buttons. Check against the schematic before relying on that. SPI clock and data use the ESP32-S3's default SPI pins. Check the schematic below before reusing other GPIOs.
+Button pins are from Elecrow's wiki. On this board the buttons read HIGH when idle, so a press pulls them LOW. Menu, Exit and the rotary press wake the board from deep sleep (ext1 wake-up, any low). Before sleeping the sketch checks each one reads HIGH, so a stuck button can't keep waking it. SPI clock and data use the ESP32-S3's default SPI pins. Check the schematic below before reusing other GPIOs.
 
 ### Driver and board settings
 
@@ -78,6 +78,7 @@ The key pins are defined but not used yet. Presumably `PREV`, `NEXT` and `OK` ar
 - **Upload speed:** 460800 baud. The board's USB-to-serial chip loses the connection at the default 921600.
 - **What esptool reports:** an ESP32-S3 (QFN56) rev 0.2 with Wi-Fi, BLE and 8 MB embedded PSRAM, on a 40 MHz crystal.
 - **E-paper power:** the panel is powered through GPIO 7. The sketch switches it on only while drawing and off before deep sleep.
+- **E-paper init:** `epd.init(115200, false, ...)`. With `initial = true`, GxEPD2 adds a clear-to-white full refresh before every image, which doubled the refresh time and energy.
 
 ## Documentation
 
