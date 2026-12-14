@@ -1,0 +1,15 @@
+{
+  "hash": "sample-busy-day",
+  "isOffpeak": false,
+  "today": { "label": "Monday 14 December", "events": [
+    { "summary": "Team standup", "start": "09:00", "end": "09:15", "status": "accepted", "isActive": false },
+    { "summary": "Design review: calendar display layout and image picker", "start": "10:30", "end": "11:30", "status": "tentative", "isActive": false },
+    { "summary": "Lunch with Sam", "start": "12:30", "end": "13:30", "status": "needsAction", "isActive": false },
+    { "summary": "Budget sync", "start": "15:00", "end": "15:30", "status": "declined", "isActive": false }
+  ]},
+  "tomorrow": { "label": "Tuesday 15 December", "events": [
+    { "summary": "Sprint planning", "start": "09:30", "end": "11:00", "status": "accepted", "isActive": false },
+    { "summary": "1:1", "start": "14:00", "end": "14:30", "status": "accepted", "isActive": false }
+  ]},
+  "sleepSeconds": 60
+}

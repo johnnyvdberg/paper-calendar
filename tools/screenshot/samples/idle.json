@@ -1,0 +1,7 @@
+{
+  "hash": "sample-idle",
+  "isOffpeak": true,
+  "today": { "label": "Saturday 19 December", "events": [] },
+  "tomorrow": { "label": "Sunday 20 December", "events": [] },
+  "sleepSeconds": 1800
+}

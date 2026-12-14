@@ -1,0 +1,17 @@
+{
+  "hash": "sample-full-day",
+  "isOffpeak": false,
+  "today": { "label": "Wednesday 16 December", "events": [
+    { "summary": "Standup", "start": "09:00", "end": "09:15", "status": "accepted" },
+    { "summary": "Interview: backend engineer", "start": "09:30", "end": "10:30", "status": "accepted" },
+    { "summary": "Coffee chat", "start": "10:45", "end": "11:00", "status": "needsAction" },
+    { "summary": "Architecture forum", "start": "11:00", "end": "12:00", "status": "tentative" },
+    { "summary": "Lunch", "start": "12:00", "end": "13:00", "status": "accepted" },
+    { "summary": "Customer call", "start": "13:30", "end": "14:30", "status": "accepted" }
+  ]},
+  "tomorrow": { "label": "Thursday 17 December", "events": [
+    { "summary": "Standup", "start": "09:00", "end": "09:15", "status": "accepted" },
+    { "summary": "Retro", "start": "16:00", "end": "17:00", "status": "accepted" }
+  ]},
+  "sleepSeconds": 60
+}

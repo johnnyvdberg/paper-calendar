@@ -98,6 +98,33 @@ All-day events are left out of the lists. A meeting that started yesterday and i
 - `sleepSeconds` (60–1800) is how long the display sleeps before the next check. It isn't part of the hash.
 - On failure the script returns `{"status": "error", "message": "..."}`. The display then leaves the screen as it is and retries after a minute.
 
+## Screenshots
+
+You can preview the display on your computer, without flashing the board. Everything drawn on screen lives in [`Layout.h`](Layout.h), and the board uses it too, so the preview matches the panel pixel for pixel. Change the layout, run the tool, and look at the PNGs.
+
+```bash
+tools/screenshot/screenshot.sh
+```
+
+This renders every sample in [`tools/screenshot/samples`](tools/screenshot/samples) (a busy day, a full day, a meeting in progress, an empty day) to `screenshots/` at 2× size. The first run builds the tool, and it rebuilds itself whenever `Layout.h`, `images.h` or the tool changes.
+
+Other ways to run it:
+
+```bash
+tools/screenshot/screenshot.sh my-day.json --scale 3
+```
+
+```bash
+tools/screenshot/screenshot.sh --live
+```
+
+- Pass any calendar response (see *Response format*) to render that instead. Copy a sample to try layouts with long titles, many events and so on.
+- `--live` downloads your real calendar from `CALENDAR_URL` in `secrets.h` and renders it to `screenshots/live.png`.
+- `--idle N` and `--meeting N` pick which picture the idle and meeting screens use (the board picks one at random).
+- `--scale N` enlarges the image.
+
+It needs a C++ compiler (on macOS: `xcode-select --install`) and the Adafruit GFX and ArduinoJson libraries from the Arduino IDE. If they aren't in `~/Documents/Arduino/libraries`, set `ARDUINO_LIBRARIES` to their folder.
+
 ## Images
 
-`images.h` holds the 1-bit bitmaps (400×300 idle screens, 400×195 meeting screens) as PROGMEM arrays, for example generated with [image2cpp](https://javl.github.io/image2cpp/).
+`images.h` holds the 1-bit bitmaps (the board picks one at random for each redraw) (400×300 idle screens, 400×195 meeting screens) as PROGMEM arrays, for example generated with [image2cpp](https://javl.github.io/image2cpp/).

@@ -1,0 +1,10 @@
+{
+  "hash": "sample-active-meeting",
+  "isOffpeak": false,
+  "activeEvent": { "summary": "Quarterly planning with the whole product team", "start": "10:00", "end": "11:30", "status": "accepted", "isActive": true },
+  "today": { "label": "Monday 14 December", "events": [
+    { "summary": "Quarterly planning with the whole product team", "start": "10:00", "end": "11:30", "status": "accepted", "isActive": true }
+  ]},
+  "tomorrow": { "label": "Tuesday 15 December", "events": [] },
+  "sleepSeconds": 60
+}
