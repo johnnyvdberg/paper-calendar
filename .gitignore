@@ -1,0 +1,14 @@
+# Local credentials
+secrets.h
+
+# Build output
+build/
+*.bin
+*.elf
+*.hex
+*.map
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
