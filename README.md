@@ -141,6 +141,27 @@ tools/screenshot/screenshot.sh --live
 
 It needs a C++ compiler (on macOS: `xcode-select --install`) and the Adafruit GFX and ArduinoJson libraries from the Arduino IDE. If they aren't in `~/Documents/Arduino/libraries`, set `ARDUINO_LIBRARIES` to their folder.
 
-## Images
+## Pictures
 
-`images.h` holds the 1-bit bitmaps (the board picks one at random for each redraw) (400×300 idle screens, 400×195 meeting screens) as PROGMEM arrays, for example generated with [image2cpp](https://javl.github.io/image2cpp/).
+The idle and meeting screens show a random picture from [`pictures/`](pictures):
+
+- `pictures/idle/` — 400×300, full screen when no meetings are left today
+- `pictures/meeting/` — 400×195, below the banner during a meeting
+
+They're 1-bit PNGs. `images.h`, which the sketch compiles in, is generated from them, so don't edit it by hand.
+
+To add, preview and manage pictures, run:
+
+```bash
+tools/pictures/pictures.sh
+```
+
+This opens a picture manager in your browser:
+
+- **Add:** drop in any image, crop it with the box (locked to the category's shape), adjust brightness, contrast and sharpness, and choose a dithering style: Floyd–Steinberg for photos, threshold for line art. The preview shows the exact pixels the display gets, with the meeting banner where it applies.
+- **Manage:** click a picture to preview it on the display, rename or delete it, or move it to the other category. Moving crops or pads it to the new height, and you choose which part to keep.
+- **Capacity:** the bar at the top shows how much of the flash the pictures use. Each idle picture is 15 KB and each meeting picture about 10 KB. There's room for about 130 idle pictures.
+
+Every change rewrites `images.h` straight away. Flash the board (`tools/flash.sh`) to put the new set on the display. If you add or edit PNGs in `pictures/` some other way, regenerate the header with `tools/pictures/pictures.sh build`.
+
+The tool uses [Pillow](https://python-pillow.org) for the image work, which it installs into `tools/pictures/.venv` the first time it runs, and [Cropper.js](https://github.com/fengyuan-chen/cropperjs) (loaded from a CDN) for cropping.

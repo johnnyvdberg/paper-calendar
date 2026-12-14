@@ -5,6 +5,10 @@ secrets.h
 build/
 tools/screenshot/build/
 
+# Picture manager's Python environment
+tools/pictures/.venv/
+__pycache__/
+
 # Rendered previews (tools/screenshot)
 screenshots/
 *.bin

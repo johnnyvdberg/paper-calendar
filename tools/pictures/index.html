@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calendar pictures</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css">
+<script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+<style>
+  :root { --ink: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --bg: #f5f5f7; --accent: #0a66c2; --danger: #c0392b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: center; gap: 24px; padding: 14px 24px; background: white; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  h1 { font-size: 17px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+  .capacity { flex: 1; max-width: 420px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .bar div { height: 100%; background: var(--accent); }
+  main { display: grid; grid-template-columns: minmax(520px, 1fr) minmax(380px, 1fr); gap: 20px; padding: 20px 24px; align-items: start; }
+  section { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: white; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: white; }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=text], select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; }
+  label { display: block; margin: 0 0 10px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .controls { display: grid; grid-template-columns: 110px 1fr 40px; gap: 6px 10px; align-items: center; margin: 12px 0; }
+  .controls output { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #drop { border: 2px dashed var(--line); border-radius: 10px; padding: 36px; text-align: center; color: var(--muted); cursor: pointer; }
+  #drop.over { border-color: var(--accent); color: var(--accent); }
+  #cropWrap { max-height: 420px; margin-top: 12px; }
+  #cropWrap img { display: block; max-width: 100%; }
+  /* The display mock-up: 400x300 at 1:1 pixels, scaled up crisply */
+  .display { width: 400px; height: 300px; position: relative; background: white; overflow: hidden; outline: 10px solid #e9e9ec; border-radius: 2px; transform-origin: top left; }
+  .display img { position: absolute; left: 0; image-rendering: pixelated; }
+  .display .banner { position: absolute; left: 0; top: 0; width: 400px; height: 80px; background: black; color: white; padding: 14px 16px; }
+  .display .banner b { font: italic bold 20px Georgia, serif; display: block; }
+  .display .banner span { font: bold 14px Menlo, monospace; }
+  /* Scaled to fit its column (up to 2x) by fitDisplays() */
+  .displayFrame { width: 100%; max-width: 820px; padding: 10px; margin-bottom: 8px; }
+  .displayFrame .display { transform: scale(var(--scale, 1)); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: white; cursor: pointer; }
+  .card.selected { outline: 2px solid var(--accent); }
+  .card img { width: 100%; display: block; image-rendering: pixelated; background: white; border-bottom: 1px solid var(--line); }
+  .card .name { padding: 6px 8px; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: white; padding: 10px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  #toast.error { background: var(--danger); }
+  dialog { border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  dialog::backdrop { background: rgba(0,0,0,.3); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Calendar pictures</h1>
+  <div class="capacity">
+    <div id="capacityText" class="hint" style="margin:0"></div>
+    <div class="bar"><div id="capacityBar"></div></div>
+  </div>
+  <div class="hint" style="margin:0">Changes are written to <code>pictures/</code> and <code>images.h</code> straight away. Flash the board to see them.</div>
+</header>
+
+<main>
+  <div>
+    <section id="library"></section>
+  </div>
+
+  <div>
+    <section id="add">
+      <h2>Add a picture</h2>
+      <p class="hint">Any image file. Crop it, adjust it, and check the preview, which shows exactly the pixels the display will get.</p>
+      <div id="drop">Drop an image here, or click to choose one<input id="file" type="file" accept="image/*" hidden></div>
+      <div id="editor" class="hidden">
+        <div class="row" style="margin-top:12px">
+          <label style="margin:0">Category
+            <select id="category"></select>
+          </label>
+          <label style="margin:0">Dithering
+            <select id="dither">
+              <option value="floyd-steinberg">Floyd–Steinberg (photos)</option>
+              <option value="threshold">Threshold (line art, text)</option>
+            </select>
+          </label>
+          <label style="margin:0"><input id="invert" type="checkbox"> Invert</label>
+        </div>
+        <div id="cropWrap"><img id="cropImage" alt=""></div>
+        <div class="controls">
+          <span>Brightness</span><input id="brightness" type="range" min="0.3" max="2" step="0.05" value="1"><output></output>
+          <span>Contrast</span><input id="contrast" type="range" min="0.3" max="3" step="0.05" value="1"><output></output>
+          <span>Sharpness</span><input id="sharpness" type="range" min="0" max="4" step="0.1" value="1"><output></output>
+        </div>
+        <div class="displayFrame"><div class="display" id="addPreview"></div></div>
+        <div class="row">
+          <input id="name" type="text" placeholder="name, e.g. mountains" pattern="[a-z][a-z0-9_]*">
+          <button class="primary" id="save">Save picture</button>
+          <button id="cancel">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="detail" class="hidden" style="margin-top:20px">
+      <h2 id="detailTitle"></h2>
+      <p class="hint" id="detailHint"></p>
+      <div class="displayFrame"><div class="display" id="detailPreview"></div></div>
+      <div class="actions">
+        <button id="renameBtn">Rename…</button>
+        <button id="moveBtn"></button>
+        <button id="deleteBtn" class="danger">Delete</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<dialog id="moveDialog">
+  <h2 id="moveTitle"></h2>
+  <p class="hint" id="moveHint"></p>
+  <div class="displayFrame"><div class="display" id="movePreview"></div></div>
+  <label>Position <input id="moveOffset" type="range" min="0" value="0" style="width:300px"></label>
+  <div class="actions">
+    <button class="primary" id="moveConfirm">Move</button>
+    <button id="moveCancel">Cancel</button>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null;       // {pictures, categories, used, available}
+let selected = null;    // {name, category}
+let cropper = null;
+let uploadId = null;
+let previewTimer = null;
+let previewUrl = null;
+
+function toast(message, error = false) {
+  const t = $("toast");
+  t.textContent = message;
+  t.className = "show" + (error ? " error" : "");
+  clearTimeout(t.timer);
+  t.timer = setTimeout(() => (t.className = ""), error ? 5000 : 2500);
+}
+
+async function api(method, url, body) {
+  const options = { method, headers: {} };
+  if (body instanceof Blob) options.body = body;
+  else if (body) { options.body = JSON.stringify(body); options.headers["Content-Type"] = "application/json"; }
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error((await response.json()).error || response.statusText);
+  return response.headers.get("Content-Type").includes("json") ? response.json() : response.blob();
+}
+
+// Draws a picture into a display mock-up. Meeting pictures sit below the banner.
+function showOnDisplay(el, src, category, offset = 0, height = null) {
+  el.innerHTML = "";
+  const top = category === "meeting" ? 80 : 0;
+  if (category === "meeting") {
+    el.insertAdjacentHTML("beforeend", '<div class="banner"><b>Quarterly planning</b><span>10:00 - 11:30</span></div>');
+  }
+  const frame = document.createElement("div");
+  frame.style.cssText = `position:absolute;left:0;top:${top}px;width:400px;height:${height ?? state.categories[category].height}px;overflow:hidden`;
+  const img = new Image();
+  img.src = src;
+  img.style.top = -offset + "px";
+  frame.append(img);
+  el.append(frame);
+}
+
+function pictureUrl(p) { return `/pictures/${p.category}/${p.name}.png?${state.version}`; }
+
+function render() {
+  const { pictures, categories, used, available } = state;
+  $("capacityText").textContent =
+    `${pictures.length} pictures, ${(used / 1024).toFixed(0)} KB of about ${(available / 1024).toFixed(0)} KB free flash`;
+  $("capacityBar").style.width = Math.min(100, (100 * used) / available) + "%";
+
+  const lib = $("library");
+  lib.innerHTML = "";
+  for (const [category, info] of Object.entries(categories)) {
+    const items = pictures.filter((p) => p.category === category);
+    lib.insertAdjacentHTML("beforeend",
+      `<h2>${category[0].toUpperCase() + category.slice(1)} (${items.length})</h2>
+       <p class="hint">${info.label.split(": ")[1]} · ${info.width}×${info.height} · the board picks one at random</p>`);
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    for (const p of items) {
+      const card = document.createElement("div");
+      card.className = "card" + (selected && selected.name === p.name && selected.category === p.category ? " selected" : "");
+      card.innerHTML = `<img src="${pictureUrl(p)}" alt=""><div class="name">${p.name}</div>`;
+      card.onclick = () => select(p);
+      grid.append(card);
+    }
+    lib.append(grid);
+  }
+
+  $("category").innerHTML = Object.entries(categories)
+    .map(([c, info]) => `<option value="${c}">${c[0].toUpperCase() + c.slice(1)} (${info.width}×${info.height})</option>`).join("");
+  if (selected && !pictures.some((p) => p.name === selected.name && p.category === selected.category)) selected = null;
+  renderDetail();
+}
+
+function select(p) { selected = p; render(); }
+
+function renderDetail() {
+  $("detail").classList.toggle("hidden", !selected);
+  if (!selected) return;
+  const other = selected.category === "idle" ? "meeting" : "idle";
+  $("detailTitle").textContent = `${selected.category}/${selected.name}`;
+  $("detailHint").textContent = `As it appears on the display${selected.category === "meeting" ? " (the banner text is an example)" : ""}.`;
+  $("moveBtn").textContent = `Move to ${other}…`;
+  showOnDisplay($("detailPreview"), pictureUrl(selected), selected.category);
+}
+
+async function load(data) {
+  state = data || (await api("GET", "/api/pictures"));
+  state.version = Date.now();
+  render();
+}
+
+// ---- Adding a picture ----
+
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) startEditing(e.dataTransfer.files[0]); };
+$("file").onchange = (e) => e.target.files[0] && startEditing(e.target.files[0]);
+
+async function startEditing(file) {
+  try {
+    uploadId = (await api("POST", "/api/upload", file)).id;  // Pillow decodes it on the server
+  } catch (e) {
+    return toast(`Can't read that file: ${e.message}`, true);
+  }
+  $("name").value = file.name.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "").slice(0, 40);
+  drop.classList.add("hidden");
+  $("editor").classList.remove("hidden");
+  if (cropper) cropper.destroy();
+  const img = $("cropImage");
+  img.src = URL.createObjectURL(file);
+  img.onload = () => {
+    cropper = new Cropper(img, {
+      viewMode: 1, autoCropArea: 1, aspectRatio: aspect(), background: false,
+      zoomable: true, responsive: true, crop: schedulePreview,
+    });
+  };
+}
+
+function aspect() {
+  const info = state.categories[$("category").value];
+  return info.width / info.height;
+}
+
+function settings() {
+  return {
+    upload: uploadId,
+    category: $("category").value,
+    dither: $("dither").value,
+    invert: $("invert").checked,
+    brightness: +$("brightness").value,
+    contrast: +$("contrast").value,
+    sharpness: +$("sharpness").value,
+    crop: cropper ? cropper.getData(true) : null,  // in the original image's pixels
+  };
+}
+
+function schedulePreview() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(async () => {
+    if (!uploadId) return;
+    try {
+      const blob = await api("POST", "/api/preview", settings());
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(blob);
+      showOnDisplay($("addPreview"), previewUrl, $("category").value);
+    } catch (e) { toast(e.message, true); }
+  }, 150);
+}
+
+$("category").onchange = () => { cropper && cropper.setAspectRatio(aspect()); schedulePreview(); };
+for (const id of ["dither", "invert"]) $(id).onchange = schedulePreview;
+for (const id of ["brightness", "contrast", "sharpness"]) {
+  const input = $(id), out = input.nextElementSibling;
+  const show = () => (out.textContent = (+input.value).toFixed(2));
+  input.oninput = () => { show(); schedulePreview(); };
+  show();
+}
+
+function stopEditing() {
+  if (cropper) cropper.destroy();
+  cropper = null; uploadId = null;
+  $("editor").classList.add("hidden");
+  drop.classList.remove("hidden");
+  $("file").value = "";
+  for (const id of ["brightness", "contrast", "sharpness"]) { $(id).value = 1; $(id).oninput(); }
+}
+$("cancel").onclick = stopEditing;
+
+$("save").onclick = async () => {
+  const name = $("name").value.trim();
+  try {
+    const data = await api("POST", "/api/pictures", { ...settings(), name });
+    const category = $("category").value;
+    stopEditing();
+    selected = { name, category };
+    await load(data);
+    toast(`Saved ${category}/${name}`);
+  } catch (e) { toast(e.message, true); }
+};
+
+// ---- Managing pictures ----
+
+$("renameBtn").onclick = async () => {
+  const name = prompt("New name (lowercase letters, digits and _):", selected.name);
+  if (!name || name === selected.name) return;
+  try {
+    const data = await api("POST", `/api/pictures/${selected.category}/${selected.name}/rename`, { name });
+    selected = { ...selected, name };
+    await load(data);
+    toast(`Renamed to ${name}`);
+  } catch (e) { toast(e.message, true); }
+};
+
+$("deleteBtn").onclick = async () => {
+  if (!confirm(`Delete ${selected.category}/${selected.name}? This removes the file from pictures/.`)) return;
+  try {
+    const data = await api("DELETE", `/api/pictures/${selected.category}/${selected.name}`);
+    selected = null;
+    await load(data);
+    toast("Deleted");
+  } catch (e) { toast(e.message, true); }
+};
+
+// Moving to the other category changes the picture's height: crop (idle -> meeting) or pad (meeting -> idle)
+$("moveBtn").onclick = () => {
+  const from = selected.category, to = from === "idle" ? "meeting" : "idle";
+  const fromH = state.categories[from].height, toH = state.categories[to].height;
+  const slider = $("moveOffset");
+  slider.max = Math.abs(fromH - toH);
+  slider.value = 0;
+  $("moveTitle").textContent = `Move ${selected.name} to ${to}`;
+  $("moveHint").textContent = fromH > toH
+    ? `Meeting pictures are ${toH} pixels high, so ${fromH - toH} rows are cut off. Slide to choose which part to keep.`
+    : `Idle pictures are ${toH} pixels high, so ${toH - fromH} rows of white are added. Slide to place the picture.`;
+  const update = () => {
+    const offset = +slider.value;
+    if (fromH > toH) showOnDisplay($("movePreview"), pictureUrl(selected), to, offset);
+    else {
+      showOnDisplay($("movePreview"), pictureUrl(selected), to, 0, toH);
+      $("movePreview").querySelector("img").style.top = offset + "px";
+    }
+  };
+  slider.oninput = update;
+  update();
+  $("moveDialog").showModal();
+};
+$("moveCancel").onclick = () => $("moveDialog").close();
+$("moveConfirm").onclick = async () => {
+  const to = selected.category === "idle" ? "meeting" : "idle";
+  try {
+    const data = await api("POST", `/api/pictures/${selected.category}/${selected.name}/move`,
+      { category: to, offset: +$("moveOffset").value });
+    $("moveDialog").close();
+    selected = { ...selected, category: to };
+    await load(data);
+    toast(`Moved to ${to}`);
+  } catch (e) { toast(e.message, true); }
+};
+
+// Scales each display mock-up to its column width (2x at most), keeping pixels crisp
+function fitDisplays() {
+  for (const frame of document.querySelectorAll(".displayFrame")) {
+    const width = frame.clientWidth - 20;
+    if (width <= 0) continue;
+    const scale = Math.min(2, width / 400);
+    frame.firstElementChild.style.setProperty("--scale", scale);
+    frame.style.height = 300 * scale + 20 + "px";
+  }
+}
+new ResizeObserver(fitDisplays).observe(document.body);
+for (const frame of document.querySelectorAll(".displayFrame")) new ResizeObserver(fitDisplays).observe(frame);
+
+load().catch((e) => toast(e.message, true));
+</script>
+</body>
+</html>
