@@ -71,6 +71,12 @@ if [ -z "$PORT" ]; then
   fi
 fi
 
+if command -v lsof >/dev/null && holder=$(lsof -t "$PORT" 2>/dev/null) && [ -n "$holder" ]; then
+  echo "$PORT is in use by: $(ps -o comm= -p $holder | xargs -n1 basename | sort -u | tr '\n' ' ')" >&2
+  echo "Close it first (usually the Arduino IDE's Serial Monitor) and try again." >&2
+  exit 1
+fi
+
 echo "Uploading to $PORT"
 "$CLI" compile --upload --port "$PORT" "$SKETCH_DIR"
 
