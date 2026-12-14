@@ -30,30 +30,67 @@ Install through the Arduino Library Manager:
 
 ## Setup
 
-1. Copy `secrets.example.h` to `secrets.h` and fill in your Wi-Fi details and calendar URL.
-2. Open `Calendar.ino` in the Arduino IDE, select your ESP32-S3 board, and upload.
+1. Deploy the Apps Script backend (below) and copy its web app URL.
+2. Copy `secrets.example.h` to `secrets.h` and fill in your Wi-Fi details and the web app URL.
+3. Open `Calendar.ino` in the Arduino IDE, select your ESP32-S3 board, and upload.
 
 `secrets.h` is ignored by git, so your credentials stay out of the repository.
 
-## Calendar endpoint
+## Calendar backend (Google Apps Script)
 
-The sketch fetches JSON from `CALENDAR_URL` (for example, a Google Apps Script web app that reads your calendar). It expects:
+[`apps-script/Code.gs`](apps-script/Code.gs) is a small web app that reads your Google Calendar and returns the JSON the display needs. It runs under your own Google account, so the ESP32 never has to handle Google sign-in.
+
+### Deploy it
+
+1. Go to [script.google.com](https://script.google.com) and click **New project**.
+2. Replace the contents of `Code.gs` with [`apps-script/Code.gs`](apps-script/Code.gs).
+3. Turn on the Calendar API: in the left sidebar, click **+** next to **Services**, choose **Google Calendar API**, and click **Add**. Keep the identifier `Calendar`.
+4. Set your time zone: open **Project Settings** (gear icon) and pick your time zone. Day labels, event times and off-peak hours all use it.
+5. Click **Deploy → New deployment**, choose the type **Web app**, and set:
+   - **Execute as:** Me
+   - **Who has access:** Anyone
+6. Click **Deploy**, grant access to your calendar when asked, and copy the **Web app URL** (it ends in `/exec`). Put it in `secrets.h` as `CALENDAR_URL`.
+
+Open the URL in a browser to check it: you should see JSON like the example below.
+
+> **Keep the URL private.** With access set to *Anyone*, whoever has the URL can read your upcoming events. If it leaks, archive that deployment and create a new one.
+
+### Updating it
+
+After editing the script, use **Deploy → Manage deployments**, edit your deployment, and pick **New version**. This keeps the same URL. Creating a *new* deployment gives you a new URL that you would need to put in `secrets.h` again.
+
+### Configuration
+
+All in `Code.gs`:
+
+| Setting | Where | Default |
+|---|---|---|
+| Calendar | `calendarId` | `'primary'` (your main calendar). Use a calendar's ID from its settings page to show another. |
+| Events fetched | `maxResults` | `8` upcoming events, across today and tomorrow |
+| Off-peak hours | `isOffpeak` | Before 08:00, from 18:00, and weekends. The display checks every 30 minutes off-peak, otherwise every minute. |
+| Day label format | `formatLocalDate` | `EEEE d MMMM`, e.g. *Monday 14 December* |
+
+All-day events are left out of the lists.
+
+### Response format
 
 ```json
 {
-  "hash": "md5-of-the-payload",
+  "hash": "32-character MD5 of the rest of the response",
   "isOffpeak": false,
-  "activeEvent": { "summary": "Standup", "start": "09:00", "end": "09:15" },
-  "today":    { "label": "Today", "events": [
-    { "summary": "Standup", "start": "09:00", "status": "accepted" }
+  "activeEvent": { "summary": "Standup", "start": "09:00", "end": "09:15", "status": "accepted", "isActive": true },
+  "dayEvent": { "summary": "Conference", "status": "accepted" },
+  "today":    { "label": "Monday 14 December", "events": [
+    { "summary": "Standup", "start": "09:00", "end": "09:15", "status": "accepted", "isActive": true }
   ]},
-  "tomorrow": { "label": "Tomorrow", "events": [] }
+  "tomorrow": { "label": "Tuesday 15 December", "events": [] }
 }
 ```
 
-- `activeEvent` is `null` when no meeting is in progress.
-- `status` is one of `accepted`, `declined` or `needsAction`.
-- `hash` is at most 32 characters.
+- `activeEvent` is left out when no meeting is in progress.
+- `status` is one of `accepted`, `declined`, `tentative` or `needsAction`. The display marks `accepted`, `declined` and `needsAction`.
+- `dayEvent` is the first upcoming all-day event. The display doesn't use it yet.
+- The display only redraws when `hash` changes.
 
 ## Images
 
