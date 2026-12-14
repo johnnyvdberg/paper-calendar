@@ -18,6 +18,8 @@ function doGet() {
     const tomorrowLocalDate = formatLocalDate(addDays(currentDate, 1), clientTimezone);
     const todayEvents = [];
     const tomorrowEvents = [];
+    const startOfTomorrow = startOfDay(addDays(currentDate, 1));
+    const startOfDayAfter = startOfDay(addDays(currentDate, 2));
 
     const currentHour = currentDateInTimezone.getHours();
     const currentDay = currentDateInTimezone.getDay(); // 0 = Sunday, 6 = Saturday
@@ -31,7 +33,9 @@ function doGet() {
       const endLocal = Utilities.formatDate(end, clientTimezone, "HH:mm");
       const isAllDay = !event.start.dateTime;
 
-      if (isSameDay(start, currentDate) && !isAllDay) {
+      // The API only returns events that haven't ended yet, so anything starting before
+      // tomorrow is happening today (including meetings that began yesterday and run past midnight)
+      if (start < startOfTomorrow && !isAllDay) {
         todayEvents.push({
           summary: event.summary || 'No title',
           start: startLocal,
@@ -39,7 +43,7 @@ function doGet() {
           status: getConfirmationStatus(event),
           isActive: currentDateInTimezone >= start && currentDateInTimezone < end
         });
-      } else if (isSameDay(start, addDays(currentDate, 1)) && !isAllDay) {
+      } else if (start < startOfDayAfter && !isAllDay) {
         tomorrowEvents.push({
           summary: event.summary || 'No title',
           start: startLocal,
@@ -73,9 +77,11 @@ function doGet() {
       .map(byte => (byte + 256).toString(16).slice(-2))
       .join('');
 
+    // Kept out of the hash: it changes on every request
     const responseObject = {
       ...result,
-      hash: hash
+      hash: hash,
+      sleepSeconds: getSleepSeconds(currentDate, isOffpeak, events)
     };
 
     return ContentService.createTextOutput(JSON.stringify(responseObject))
@@ -97,17 +103,48 @@ function getConfirmationStatus(event) {
       return self.responseStatus;
     }
   }
-  return event.status === 'confirmed' ? 'accepted' : 'declined';
+  // Events without attendees: you own them, so mirror the event's own status
+  return event.status === 'tentative' ? 'tentative' : 'accepted';
+}
+
+// How long the display should sleep before checking again. Off-peak it may nap up to
+// 30 minutes, but it wakes for the next meeting start or end, for 08:00 on a weekday
+// and for midnight (when the day labels change).
+function getSleepSeconds(now, isOffpeak, events) {
+  const PEAK_SLEEP = 60;
+  const MAX_SLEEP = 1800;
+  const PEAK_START_HOUR = 8; // keep in step with isOffpeak in doGet()
+  if (!isOffpeak) {
+    return PEAK_SLEEP;
+  }
+
+  const wakeTimes = [];
+
+  const peakStart = new Date(now);
+  peakStart.setHours(PEAK_START_HOUR, 0, 0, 0);
+  while (peakStart <= now || peakStart.getDay() === 0 || peakStart.getDay() === 6) {
+    peakStart.setDate(peakStart.getDate() + 1);
+  }
+  wakeTimes.push(peakStart);
+  wakeTimes.push(startOfDay(addDays(now, 1)));
+
+  events.filter(event => event.start.dateTime).forEach(event => {
+    wakeTimes.push(new Date(event.start.dateTime));
+    wakeTimes.push(new Date(event.end.dateTime));
+  });
+
+  const nextWake = Math.min(...wakeTimes.map(time => time.getTime()).filter(time => time > now.getTime()));
+  // A few seconds of slack so the display wakes just after the boundary, not just before
+  const seconds = Math.ceil((nextWake - now.getTime()) / 1000) + 5;
+  return Math.max(PEAK_SLEEP, Math.min(MAX_SLEEP, seconds));
 }
 
 
 
-function isSameDay(date1, date2) {
-  return (
-    date1.getFullYear() === date2.getFullYear() &&
-    date1.getMonth() === date2.getMonth() &&
-    date1.getDate() === date2.getDate()
-  );
+function startOfDay(date) {
+  const result = new Date(date);
+  result.setHours(0, 0, 0, 0);
+  return result;
 }
 
 function addDays(date, days) {

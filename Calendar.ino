@@ -11,6 +11,9 @@
 #include <esp_task_wdt.h>
 
 #define uS_TO_S_FACTOR 1000000ULL /* Conversion factor for micro seconds to seconds */
+#define MIN_SLEEP_S 60     /* Shortest nap between calendar checks */
+#define MAX_SLEEP_S 1800   /* Longest nap (off-peak) */
+#define RETRY_SLEEP_S 60   /* Nap after a failed fetch */
 
 #define PWR 7
 #define BUSY 48
@@ -141,6 +144,10 @@ void drawItem(const JsonVariant& event, int index, int initialItemOffset) {
   if (status.equals("needsAction")) {
     epd.drawCircle(W - 80, yOffset - 4, 4, GxEPD_BLACK);
   }
+  if (status.equals("tentative")) {
+    epd.drawCircle(W - 80, yOffset - 4, 4, GxEPD_BLACK);
+    epd.fillCircle(W - 80, yOffset - 4, 1, GxEPD_BLACK);
+  }
 }
 
 void updateScreen(const void* pv) {
@@ -249,7 +256,7 @@ void loop() {
 
     if (jsonResponse.length() == 0) {
       Serial.println("getCalendar returned an empty response. Skipping JSON deserialization and screen update.");
-      sleep(false);
+      deepSleep(RETRY_SLEEP_S);
     }
 
     doc.clear();
@@ -258,7 +265,14 @@ void loop() {
     if (error) {
       Serial.print(F("deserializeJson() failed: "));
       Serial.println(error.f_str());
-      return;
+      deepSleep(RETRY_SLEEP_S);
+    }
+
+    // The backend reports failures as {"status":"error","message":...}; keep the current screen and retry later
+    if (doc["status"] == "error" || !doc["hash"].is<const char*>()) {
+      Serial.print("Calendar backend error: ");
+      Serial.println(doc["message"].as<const char*>());
+      deepSleep(RETRY_SLEEP_S);
     }
 
     todayEvents = doc["today"]["events"];
@@ -268,6 +282,8 @@ void loop() {
     String today = doc["today"]["label"].as<String>();
     String tomorrow = doc["tomorrow"]["label"].as<String>();
     bool isOffpeak = doc["isOffpeak"].as<bool>();
+    // The backend says how long to sleep so off-peak naps end at the next meeting, 08:00 or midnight
+    uint32_t sleepSeconds = doc["sleepSeconds"] | (isOffpeak ? MAX_SLEEP_S : RETRY_SLEEP_S);
 
     todayLabel = today;
     tomorrowLabel = tomorrow;
@@ -278,8 +294,7 @@ void loop() {
     if (strcmp(lastHash.c_str(), hash) == 0 && lastHash.length() > 0) {
       Serial.println("Skipping render as calendar hasn't changed");
       Serial.println(ESP.getFreeHeap());
-      sleep(isOffpeak);
-      return;
+      deepSleep(sleepSeconds);
     } else {
       Serial.println("Calendar changed or initial load, updating screen");
       strncpy(hash, lastHash.c_str(), sizeof(hash) - 1);
@@ -290,18 +305,16 @@ void loop() {
     epdPower(HIGH);
     epd.drawPaged(updateScreen, 0);
     epdPower(LOW);
-    sleep(isOffpeak);
+    deepSleep(sleepSeconds);
   }
 }
 
-void sleep(bool isOffpeak) {
+void deepSleep(uint32_t seconds) {
+  seconds = constrain(seconds, MIN_SLEEP_S, MAX_SLEEP_S);
+  Serial.printf("Sleeping for %u seconds\n", (unsigned)seconds);
   esp_task_wdt_reset();
   delay(1000);
-  if (isOffpeak) {
-    esp_sleep_enable_timer_wakeup(1800 * uS_TO_S_FACTOR);  // 30 minutes
-  } else {
-    esp_sleep_enable_timer_wakeup(60 * uS_TO_S_FACTOR);  // 1 minute
-  }
+  esp_sleep_enable_timer_wakeup(seconds * uS_TO_S_FACTOR);
   esp_deep_sleep_start();
 }
 

@@ -2,10 +2,11 @@
 
 An ESP32-S3 sketch that shows your upcoming meetings on a 4.2" (400×300) black-and-white e-paper display.
 
-- Lists today's and tomorrow's events, with your response status (● accepted, ○ needs action, X declined).
+- Lists today's and tomorrow's events, with your response status (● accepted, ◉ tentative, ○ needs action, X declined).
 - When a meeting is in progress, shows its title and time range over an illustration.
 - With no events today, shows a random idle illustration.
-- Only redraws when the calendar changes (via a hash), and deep-sleeps between checks: 1 minute normally, 30 minutes off-peak.
+- Only redraws when the calendar changes (via a hash), and deep-sleeps between checks: 1 minute normally, up to 30 minutes off-peak (waking early for a meeting, 08:00 or midnight).
+- If the calendar can't be fetched, keeps the current screen and retries a minute later.
 - A watchdog restarts the board if it hangs, and stops retrying after 10 consecutive crashes.
 
 ## Hardware
@@ -32,7 +33,9 @@ Install through the Arduino Library Manager:
 
 1. Deploy the Apps Script backend (below) and copy its web app URL.
 2. Copy `secrets.example.h` to `secrets.h` and fill in your Wi-Fi details and the web app URL.
-3. Open `Calendar.ino` in the Arduino IDE, select your ESP32-S3 board, and upload.
+3. Open `Calendar.ino` in the Arduino IDE and select your ESP32-S3 board.
+4. Under **Tools → Partition Scheme**, choose **Huge APP (3MB No OTA/1MB SPIFFS)**. The images make the sketch about 1.3 MB, which doesn't fit the default partition.
+5. Upload.
 
 `secrets.h` is ignored by git, so your credentials stay out of the repository.
 
@@ -67,10 +70,10 @@ All in `Code.gs`:
 |---|---|---|
 | Calendar | `calendarId` | `'primary'` (your main calendar). Use a calendar's ID from its settings page to show another. |
 | Events fetched | `maxResults` | `8` upcoming events, across today and tomorrow |
-| Off-peak hours | `isOffpeak` | Before 08:00, from 18:00, and weekends. The display checks every 30 minutes off-peak, otherwise every minute. |
+| Off-peak hours | `isOffpeak` | Before 08:00, from 18:00, and weekends. The display checks every minute during peak hours. Off-peak it sleeps up to 30 minutes, but wakes for the next meeting start or end, 08:00 on a weekday, and midnight. If you change the hours, also change `PEAK_START_HOUR` in `getSleepSeconds`. |
 | Day label format | `formatLocalDate` | `EEEE d MMMM`, e.g. *Monday 14 December* |
 
-All-day events are left out of the lists.
+All-day events are left out of the lists. A meeting that started yesterday and is still running (past midnight) is listed under today.
 
 ### Response format
 
@@ -83,14 +86,17 @@ All-day events are left out of the lists.
   "today":    { "label": "Monday 14 December", "events": [
     { "summary": "Standup", "start": "09:00", "end": "09:15", "status": "accepted", "isActive": true }
   ]},
-  "tomorrow": { "label": "Tuesday 15 December", "events": [] }
+  "tomorrow": { "label": "Tuesday 15 December", "events": [] },
+  "sleepSeconds": 60
 }
 ```
 
 - `activeEvent` is left out when no meeting is in progress.
-- `status` is one of `accepted`, `declined`, `tentative` or `needsAction`. The display marks `accepted`, `declined` and `needsAction`.
+- `status` is one of `accepted`, `declined`, `tentative` or `needsAction`. The display marks all four.
 - `dayEvent` is the first upcoming all-day event. The display doesn't use it yet.
 - The display only redraws when `hash` changes.
+- `sleepSeconds` (60–1800) is how long the display sleeps before the next check. It isn't part of the hash.
+- On failure the script returns `{"status": "error", "message": "..."}`. The display then leaves the screen as it is and retries after a minute.
 
 ## Images
 
