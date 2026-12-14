@@ -33,11 +33,26 @@ Install through the Arduino Library Manager:
 
 1. Deploy the Apps Script backend (below) and copy its web app URL.
 2. Copy `secrets.example.h` to `secrets.h` and fill in your Wi-Fi details and the web app URL.
-3. Open `Calendar.ino` in the Arduino IDE and select your ESP32-S3 board.
-4. Under **Tools → Partition Scheme**, choose **Huge APP (3MB No OTA/1MB SPIFFS)**. The images make the sketch about 1.3 MB, which doesn't fit the default partition.
-5. Upload.
+3. Plug in the board and flash it:
+
+   ```bash
+   tools/flash.sh
+   ```
+
+   Or open `Calendar.ino` in the Arduino IDE and upload from there. Either way, the board settings come from `sketch.yaml`, which selects the ESP32-S3 with the **Huge APP** partition scheme. The images make the sketch about 1.3 MB, which doesn't fit the default partition.
 
 `secrets.h` is ignored by git, so your credentials stay out of the repository.
+
+## Flashing from the command line
+
+[`tools/flash.sh`](tools/flash.sh) compiles and uploads without opening the IDE. It uses `arduino-cli`: the one on your `PATH`, `$ARDUINO_CLI`, or the copy inside the Arduino IDE app.
+
+| Command | What it does |
+|---|---|
+| `tools/flash.sh` | Compile and upload. Finds the board's USB serial port on its own. |
+| `tools/flash.sh --port /dev/cu.usbserial-1140` | Upload to a specific port, when more than one is plugged in. |
+| `tools/flash.sh --monitor` | Upload, then show the board's serial output (Ctrl-C to quit). |
+| `tools/flash.sh --compile-only` | Just check that it builds. |
 
 ## Calendar backend (Google Apps Script)
 
