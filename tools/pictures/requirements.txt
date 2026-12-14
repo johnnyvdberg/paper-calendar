@@ -1,1 +1,2 @@
 Pillow>=11
+epaper-dithering>=7.1

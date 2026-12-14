@@ -2,7 +2,8 @@
 """Manage the pictures shown on the display.
 
 Pictures live as 1-bit PNG files in pictures/<category>/<name>.png, and images.h
-(which the sketch compiles in) is generated from them. Image work is done by Pillow.
+(which the sketch compiles in) is generated from them. Image work is done by Pillow,
+dithering by epaper-dithering.
 
 Run it through the launcher, which sets up Pillow in tools/pictures/.venv:
 
@@ -16,12 +17,14 @@ import json
 import re
 import sys
 import threading
+import urllib.request
 import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
+import epaper_dithering as ed
 from PIL import Image, ImageEnhance, ImageOps
 
 TOOL_DIR = Path(__file__).resolve().parent
@@ -43,9 +46,29 @@ CATEGORIES = {
 AVAILABLE_BYTES = 3 * 1024 * 1024 - 1_170_000
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
-DITHERS = {"floyd-steinberg": Image.Dither.FLOYDSTEINBERG, "threshold": Image.Dither.NONE}
 
-uploads = {}  # upload id -> original image, kept while the manager runs
+# Dithering algorithms offered, in the order shown. Atkinson is the default: for black-and-white
+# e-ink it is the most common recommendation (crisp, high contrast); Floyd-Steinberg keeps tones
+# more faithful in photos.
+DITHERS = {
+    "atkinson": "Atkinson",
+    "floyd_steinberg": "Floyd–Steinberg",
+    "burkes": "Burkes",
+    "sierra": "Sierra",
+    "sierra_lite": "Sierra Lite",
+    "stucki": "Stucki",
+    "jarvis_judice_ninke": "Jarvis–Judice–Ninke",
+    "ordered": "Ordered (Bayer)",
+    "dizzy": "Dizzy",
+    "none": "Threshold",
+}
+DEFAULT_DITHER = "atkinson"
+PALETTE = ed.Palette.from_srgb([((0, 0, 0), "black", "#000000"), ((255, 255, 255), "white", "#ffffff")])
+PANEL_PPI = 120  # 0.212 mm pixel pitch
+MAX_DOWNLOAD = 40 * 1024 * 1024
+
+uploads = {}  # upload id -> decoded image, kept while the manager runs
+originals = {}  # upload id -> (file bytes, content type), for showing downloads in the cropper
 
 
 def picture_path(category, name):
@@ -70,8 +93,8 @@ def open_upload(data):
     return image.convert("L")
 
 
-def render(image, category, settings):
-    """Crops, scales, adjusts and dithers an image to a 1-bit picture for the category."""
+def prepare(image, category, settings):
+    """Crops, scales and adjusts an image for the category, before dithering."""
     size = (CATEGORIES[category]["width"], CATEGORIES[category]["height"])
     crop = settings.get("crop")
     if crop:
@@ -83,7 +106,34 @@ def render(image, category, settings):
     image = ImageEnhance.Sharpness(image).enhance(float(settings.get("sharpness", 1)))
     if settings.get("invert"):
         image = ImageOps.invert(image)
-    return image.convert("1", dither=DITHERS[settings.get("dither", "floyd-steinberg")])
+    return image
+
+
+def dither(image, mode, refine=False):
+    """Dithers a prepared grayscale image to a 1-bit picture."""
+    if mode not in DITHERS:
+        raise ValueError(f"unknown dithering {mode}")
+    options = ed.DitherOptions(mode=mode, dbs=ed.DbsParams(ppi=PANEL_PPI) if refine else None)
+    result = ed.dither_image(image, PALETTE, options)  # palette indices: 0 = black, 1 = white
+    return result.convert("L").convert("1", dither=Image.Dither.NONE)
+
+
+def render(image, category, settings):
+    """Crops, scales, adjusts and dithers an image to a 1-bit picture for the category."""
+    prepared = prepare(image, category, settings)
+    return dither(prepared, settings.get("dither", DEFAULT_DITHER), bool(settings.get("refine")))
+
+
+def download(url):
+    """Fetches an image someone dragged in from a web page."""
+    if not url.startswith(("http://", "https://")):
+        raise ValueError("Only http and https links can be downloaded")
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (picture manager)"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        data = response.read(MAX_DOWNLOAD + 1)
+    if len(data) > MAX_DOWNLOAD:
+        raise ValueError("That image is larger than 40 MB")
+    return data
 
 
 def png_bytes(image):
@@ -175,13 +225,14 @@ class Handler(BaseHTTPRequestHandler):
     def state(self):
         pictures = list_pictures()
         used = sum(CATEGORIES[p["category"]]["width"] // 8 * CATEGORIES[p["category"]]["height"] for p in pictures)
-        return {"pictures": pictures, "categories": CATEGORIES, "used": used, "available": AVAILABLE_BYTES}
+        return {"pictures": pictures, "categories": CATEGORIES, "used": used, "available": AVAILABLE_BYTES,
+                "dithers": DITHERS, "defaultDither": DEFAULT_DITHER}
 
     def guarded(handler):
         def wrapper(self):
             try:
                 handler(self)
-            except (ValueError, KeyError, FileNotFoundError, FileExistsError, OSError) as e:
+            except (ValueError, KeyError, FileNotFoundError, FileExistsError, OSError, Image.UnidentifiedImageError) as e:
                 self.send(400, {"error": str(e)})
         return wrapper
 
@@ -192,6 +243,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, (TOOL_DIR / "index.html").read_bytes(), "text/html; charset=utf-8")
         elif path == "/api/pictures":
             self.send(200, self.state())
+        elif m := re.fullmatch(r"/api/uploads/(\w+)", path):
+            self.send(200, *originals[m.group(1)])
         elif m := re.fullmatch(r"/pictures/(\w+)/(\w+)\.png", path):
             self.send(200, picture_path(*m.groups()).read_bytes(), "image/png")
         else:
@@ -208,9 +261,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"id": upload_id})
 
         data = self.json_body()
+        if path == "/api/upload-url":
+            upload_id = uuid.uuid4().hex
+            raw = download(data["url"])
+            uploads[upload_id] = open_upload(raw)
+            originals[upload_id] = (raw, Image.MIME.get(Image.open(io.BytesIO(raw)).format, "application/octet-stream"))
+            return self.send(200, {"id": upload_id})
         if path == "/api/preview":
             image = render(uploads[data["upload"]], data["category"], data)
             return self.send(200, png_bytes(image), "image/png")
+        if path == "/api/compare":
+            # Every algorithm at once (without refinement), as PNG data URLs
+            prepared = prepare(uploads[data["upload"]], data["category"], data)
+            return self.send(200, {mode: "data:image/png;base64," + base64.b64encode(png_bytes(dither(prepared, mode))).decode()
+                                   for mode in DITHERS})
 
         if path == "/api/pictures":
             target = picture_path(data["category"], data["name"])

@@ -158,10 +158,11 @@ tools/pictures/pictures.sh
 
 This opens a picture manager in your browser:
 
-- **Add:** drop in any image, crop it with the box (locked to the category's shape), adjust brightness, contrast and sharpness, and choose a dithering style: Floyd–Steinberg for photos, threshold for line art. The preview shows the exact pixels the display gets, with the meeting banner where it applies.
+- **Add:** drop in an image file, drag one in from another browser tab, paste one (⌘V) or give a link. Crop it with the box (locked to the category's shape) and adjust brightness, contrast and sharpness. The preview shows the exact pixels the display gets, inside a frame marking the screen's edges, with the meeting banner where it applies.
+- **Dithering:** all ten algorithms are shown side by side; click the one that looks best. Atkinson is the default, being the most common recommendation for black-and-white e-ink (crisp, high contrast). Floyd–Steinberg keeps photo tones more faithful, and Threshold suits line art. An optional *Direct Binary Search* pass refines the result for the panel's pixel density and viewing distance.
 - **Manage:** click a picture to preview it on the display, rename or delete it, or move it to the other category. Moving crops or pads it to the new height, and you choose which part to keep.
 - **Capacity:** the bar at the top shows how much of the flash the pictures use. Each idle picture is 15 KB and each meeting picture about 10 KB. There's room for about 130 idle pictures.
 
 Every change rewrites `images.h` straight away. Flash the board (`tools/flash.sh`) to put the new set on the display. If you add or edit PNGs in `pictures/` some other way, regenerate the header with `tools/pictures/pictures.sh build`.
 
-The tool uses [Pillow](https://python-pillow.org) for the image work, which it installs into `tools/pictures/.venv` the first time it runs, and [Cropper.js](https://github.com/fengyuan-chen/cropperjs) (loaded from a CDN) for cropping.
+The tool uses [Pillow](https://python-pillow.org) for the image work, [epaper-dithering](https://pypi.org/project/epaper-dithering/) for dithering, and [Cropper.js](https://github.com/fengyuan-chen/cropperjs) (loaded from a CDN) for cropping. The Python libraries are installed into `tools/pictures/.venv` on the first run, and again whenever `requirements.txt` changes.
