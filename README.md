@@ -1,6 +1,6 @@
 # E-paper Calendar
 
-An ESP32-S3 sketch that shows your upcoming meetings on a 4.2" (400×300) black-and-white e-paper display.
+An ESP32-S3 sketch that shows your upcoming meetings on a 4.2" (400×300) black-and-white e-paper display ([Elecrow CrowPanel](HARDWARE.md)).
 
 - Lists today's and tomorrow's events, with your response status (● accepted, ◉ tentative, ○ needs action, X declined).
 - When a meeting is in progress, shows its title and time range over an illustration.
@@ -11,16 +11,7 @@ An ESP32-S3 sketch that shows your upcoming meetings on a 4.2" (400×300) black-
 
 ## Hardware
 
-- ESP32-S3 board
-- 4.2" e-paper panel driven by `GxEPD2_420_GYE042A87`
-
-| Signal | GPIO |
-|--------|------|
-| PWR    | 7    |
-| BUSY   | 48   |
-| RES    | 47   |
-| DC     | 46   |
-| CS     | 45   |
+An [Elecrow CrowPanel ESP32 4.2" E-Paper HMI Display](HARDWARE.md): an ESP32-S3 (8 MB flash, 8 MB PSRAM) with a 400×300 SSD1683 e-paper panel, driven by GxEPD2's `GxEPD2_420_GYE042A87`. See [HARDWARE.md](HARDWARE.md) for specifications, pins, board settings and Elecrow's datasheets and schematic.
 
 ## Libraries
 
